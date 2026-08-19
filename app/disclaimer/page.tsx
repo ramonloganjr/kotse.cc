@@ -1,0 +1,12 @@
+import type { Metadata } from "next";
+import { LegalPage } from "../legal/LegalPage";
+import { getPolicy } from "@/lib/legal/policies";
+
+export const metadata: Metadata = {
+  title: "Financial Disclaimer | Kotse Car Loan Calculator",
+  description: "Important limitations for Kotse financing estimates, projections, affordability tools, simulations, and reports.",
+};
+
+export default function DisclaimerPage() {
+  return <LegalPage policy={getPolicy("disclaimer")} />;
+}
