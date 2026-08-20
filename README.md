@@ -105,12 +105,12 @@ See the detailed [architecture documentation](./docs/ARCHITECTURE.md) and [finan
 | Application | React 19, React DOM 19, React Server Components, `react-server-dom-webpack`, Vinext |
 | UI and styling | Semantic HTML, CSS, Material 3 design tokens, Tailwind CSS 4, PostCSS, `@tailwindcss/postcss` |
 | Icons and typography | Hugeicons Core Free Icons, Hugeicons React, Fontsource Roboto Variable |
-| Build system | Vite 8, `@vitejs/plugin-react`, `@vitejs/plugin-rsc`, Cloudflare Vite Plugin, OpenAI Sites Vite Plugin |
+| Build system | Vite 8, Vinext, Nitro, `@vitejs/plugin-react`, `@vitejs/plugin-rsc`, Cloudflare Vite Plugin, OpenAI Sites Vite Plugin |
 | Browser platform | Web App Manifest, Service Worker, Cache Storage, Local Storage, Canvas, Print, `Intl`, View Transitions |
 | Testing | Node.js test runner, Playwright, Google Chrome, `tsx` |
 | Type definitions | `@types/node`, `@types/react`, `@types/react-dom` |
 | Code quality | ESLint 9, `@eslint/js`, TypeScript ESLint, React ESLint, React Hooks ESLint, JSX Accessibility ESLint, Next.js ESLint, Globals |
-| Deployment | Cloudflare Workers-compatible ESM, Wrangler 4, Vinext production server |
+| Deployment | Vercel Build Output API, Nitro Vercel preset, Cloudflare Workers-compatible ESM, Wrangler 4, Vinext production server |
 
 The calculation engine intentionally avoids a third-party decimal dependency. It uses bounded integer minor units, currency-specific precision, and explicit rounding implemented within the financial domain.
 
@@ -141,13 +141,15 @@ No environment variables, databases, external APIs, or remote services are requi
 | --- | --- |
 | `npm run dev` | Start the local Vinext development server |
 | `npm run build` | Create the production Cloudflare Worker-compatible build |
+| `npm run build:vercel` | Create the Nitro-powered Vercel deployment bundle |
 | `npm run start` | Start the production build locally |
 | `npm run typecheck` | Run strict TypeScript checking without emitting files |
 | `npm run lint` | Run the configured ESLint quality and accessibility rules |
 | `npm run test:unit` | Run application, financial, legal, and PWA unit tests |
 | `npm run test:integration` | Build the application and verify server-rendered routes and metadata |
+| `npm run test:vercel` | Build and verify the Vercel routing function and platform output |
 | `npm run test:e2e` | Run critical desktop and mobile browser journeys with Playwright |
-| `npm test` | Run unit and integration test suites |
+| `npm test` | Run unit, integration, and Vercel deployment test suites |
 
 Before submitting a change, run:
 
@@ -156,6 +158,7 @@ npm run typecheck
 npm run lint
 npm run test:unit
 npm run test:integration
+npm run test:vercel
 npm run test:e2e
 ```
 
@@ -198,12 +201,20 @@ Product identity, application routes, version metadata, the default Open Graph i
 
 ## Deployment
 
-The production build targets a Cloudflare Worker-compatible ESM bundle through Vinext, Vite, Wrangler, and the Cloudflare and OpenAI Sites Vite integrations.
+The repository supports two explicit production targets. The default build creates a Cloudflare Worker-compatible ESM bundle through Vinext, Vite, Wrangler, and the Cloudflare and OpenAI Sites Vite integrations. Vercel builds use Vinext with Nitro's Vercel preset and emit the platform's Build Output API structure.
 
 ```bash
 npm run build
 npm run start
 ```
+
+To validate the Vercel target locally:
+
+```bash
+npm run build:vercel
+```
+
+The committed `vercel.json` selects Nitro, runs the Vercel-specific build, and applies the application's production security headers. Git-connected Vercel projects redeploy this target automatically after the configuration is pushed.
 
 The current application does not require secrets, databases, object storage, or server-side customer records. Review hosting, analytics, telemetry, and privacy disclosures before adding any external service.
 

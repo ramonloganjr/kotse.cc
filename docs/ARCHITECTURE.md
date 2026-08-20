@@ -51,6 +51,6 @@ Validation failures are returned as field errors. Domain invariant violations th
 ## Technology decisions
 
 - **BigInt integer arithmetic:** preserves monetary precision without a runtime decimal dependency.
-- **Vinext + React:** server-rendered, Cloudflare Worker-compatible delivery with progressive enhancement.
+- **Vinext + React:** server-rendered delivery with progressive enhancement. The default build targets Cloudflare Workers, while the Vercel build uses Nitro to emit the Vercel Build Output API structure without changing application or financial-domain code.
 - **Local-first scenarios:** meets the no-account privacy requirement and keeps offline behavior deterministic.
 - **No charting/export dependency:** reduces supply-chain and bundle risk; branded reports are generated locally from the authoritative calculation object.
