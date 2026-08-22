@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createEmptyFinancingWorkspace, updateFinancingWorkspace } from "../../lib/application/financing-workspace";
-import { createClearedLoanDraft, DEFAULT_DRAFT, parseLoanDraft, type LoanDraft } from "../../lib/application/loan-schema";
+import { createClearedLoanDraft, DEFAULT_DRAFT, normalizeNumericInput, parseLoanDraft, type LoanDraft } from "../../lib/application/loan-schema";
 import { maximumVehiclePriceForPayment } from "../../lib/domain/affordability";
 import { calculateLoan } from "../../lib/domain/calculator";
 import { compareTerms } from "../../lib/domain/comparison";
@@ -365,4 +365,61 @@ test("rejects invalid, non-finite, negative, oversized, and unsupported inputs",
   for (const invalid of cases) {
     assert.equal(parseLoanDraft({ ...DEFAULT_DRAFT, ...invalid }).ok, false, JSON.stringify(invalid));
   }
+});
+
+test("rejects a balloon larger than the amount financed before the domain has to throw", () => {
+  // Regression guard: this configuration used to pass validation, throw inside compareTerms,
+  // and unmount the application. It must now surface as a field error on the balloon input.
+  const result = parseLoanDraft({ ...DEFAULT_DRAFT, balloonPayment: "999999" });
+
+  assert.equal(result.ok, false);
+  assert.match(result.errors.balloonPayment ?? "", /cannot exceed the amount financed/i);
+  assert.equal(parseLoanDraft({ ...DEFAULT_DRAFT, balloonPayment: "44292" }).ok, true);
+});
+
+test("compares terms without throwing when the amount financed is zero", () => {
+  // A cash purchase (100% down payment) makes every total zero. Comparison must still produce
+  // rows, and callers must be able to derive bar widths without dividing by zero.
+  for (const draft of [
+    { ...DEFAULT_DRAFT, downPayment: "55365" },
+    { ...DEFAULT_DRAFT, downPaymentType: "percentage" as const, downPayment: "100" },
+  ]) {
+    const parsed = parseLoanDraft(draft);
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+
+    const rows = compareTerms(parsed.value);
+    assert.ok(rows.length > 0);
+    const peak = rows.reduce((max, row) => row.totalRepayment.minor > max ? row.totalRepayment.minor : max, 0n);
+    assert.equal(peak, 0n);
+    assert.doesNotThrow(() => rows.map((row) => peak > 0n ? Number((row.totalRepayment.minor * 10_000n) / peak) : 0));
+  }
+});
+
+test("flat-rate extra payments shorten the payoff and end recurring fees early", () => {
+  const fees = [{ id: "admin", name: "Monthly admin", amount: "50", treatment: "monthly" as const }];
+  const baseline = parseLoanDraft({ ...DEFAULT_DRAFT, fees });
+  const accelerated = parseLoanDraft({ ...DEFAULT_DRAFT, fees, additionalMonthlyPayment: "500" });
+  assert.equal(baseline.ok && accelerated.ok, true);
+  if (!baseline.ok || !accelerated.ok) return;
+
+  const slow = calculateLoan(baseline.value);
+  const fast = calculateLoan(accelerated.value);
+
+  // Flat interest is contractually fixed, so only the fee-bearing period can shrink.
+  assert.equal(fast.totalInterest.minor, slow.totalInterest.minor);
+  assert.ok(fast.recurringFeesTotal.minor < slow.recurringFeesTotal.minor);
+  assert.ok(fast.totalRepayment.minor < slow.totalRepayment.minor);
+  assert.ok(fast.estimatedMonthlyOutflow.minor > slow.estimatedMonthlyOutflow.minor);
+});
+
+test("numeric input cleaning never rewrites a value into a different number", () => {
+  // Stripping unexpected characters turned "1e5" into 15 and reported no problem at all.
+  assert.equal(normalizeNumericInput("1e5"), "1e5");
+  assert.equal(parseLoanDraft({ ...DEFAULT_DRAFT, vehiclePrice: "1e5" }).ok, false);
+
+  // Decoration that cannot change the value is still removed.
+  assert.equal(normalizeNumericInput("AED 55 365"), "55365");
+  assert.equal(normalizeNumericInput("$1,000"), "1,000");
+  assert.equal(normalizeNumericInput("55365"), "55365");
 });

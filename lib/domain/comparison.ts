@@ -1,16 +1,17 @@
-import { calculateLoan } from "./calculator";
+import { calculateLoan, type CalculationOptions } from "./calculator";
 import type { LoanTerms, TermComparison } from "./loan";
 import { Money, roundDivide } from "./money";
 
 export function compareTerms(
   selectedTerms: LoanTerms,
   terms: readonly number[] = [12, 24, 36, 48, 60],
+  options: CalculationOptions = {},
 ): readonly TermComparison[] {
   const uniqueTerms = [...new Set([...terms, selectedTerms.termMonths])]
     .filter((term) => Number.isSafeInteger(term) && term > 0 && term <= 360)
     .sort((left, right) => left - right);
   const calculations = uniqueTerms.map((termMonths) =>
-    calculateLoan({ ...selectedTerms, termMonths }),
+    calculateLoan({ ...selectedTerms, termMonths }, options),
   );
   const shortest = calculations[0];
   const selected =

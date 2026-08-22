@@ -1,3 +1,4 @@
+import { DEFAULT_DISPLAY_LOCALE } from "../i18n/locale";
 import { parseUnsignedScaled, roundDivide } from "./money";
 
 export const RATE_SCALE = 1_000_000_000n;
@@ -47,7 +48,7 @@ export class AnnualRate {
     return { numerator: this.scaled, denominator: RATE_SCALE * 12n };
   }
 
-  format(locale = "en-AE"): string {
+  format(locale: string = DEFAULT_DISPLAY_LOCALE): string {
     const value = Number(this.scaled) / Number(RATE_SCALE);
     return new Intl.NumberFormat(locale, {
       style: "percent",

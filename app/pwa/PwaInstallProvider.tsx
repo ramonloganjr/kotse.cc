@@ -20,6 +20,7 @@ import {
   type ReactNode,
 } from "react";
 import { reportClientError } from "@/lib/infrastructure/observability";
+import { activateWithFocus } from "../hooks";
 import {
   PWA_INSTALL_DISMISSAL_KEY,
   PWA_INSTALL_SESSION_DISMISSAL_KEY,
@@ -326,7 +327,7 @@ export function InstallAppButton() {
     <button
       className="pwa-install-trigger"
       type="button"
-      onClick={() => void requestInstall()}
+      onClick={activateWithFocus(() => void requestInstall())}
       aria-label="Install Kotse app"
       title="Install Kotse app"
     >
@@ -354,7 +355,7 @@ export function PwaInstallCard() {
       </div>
       <div className="pwa-install-actions">
         <button className="text-button" type="button" onClick={dismissOffer}>Not now</button>
-        <button className="filled-button" type="button" onClick={() => void requestInstall()}>
+        <button className="filled-button" type="button" onClick={activateWithFocus(() => void requestInstall())}>
           <HugeiconsIcon className="app-icon" icon={Download02Icon} size={18} strokeWidth={1.8} aria-hidden="true" />
           Install app
         </button>

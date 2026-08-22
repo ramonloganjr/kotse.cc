@@ -3,6 +3,7 @@ import { currencyMinorFactor } from "./currency";
 import type { FormulaAudit, LoanCalculation, LoanTerms } from "./loan";
 import { formatMoney, MAX_MAJOR_AMOUNT, Money, roundDivide, sumMoney } from "./money";
 import { formatScaledPercentage, RATE_SCALE } from "./rate";
+import { DEFAULT_DISPLAY_LOCALE } from "../i18n/locale";
 
 const ROUNDING_DESCRIPTION =
   "All monetary values use integer minor units and round half-up to the currency’s ISO 4217 precision at each required payment boundary.";
@@ -10,6 +11,11 @@ const ROUNDING_DESCRIPTION =
 function calculationId(): string {
   const random = crypto.getRandomValues(new Uint32Array(2));
   return `KOTSE-${Date.now().toString(36).toUpperCase()}-${random[0].toString(36).toUpperCase()}${random[1].toString(36).toUpperCase()}`;
+}
+
+function ceilDivide(numerator: bigint, denominator: bigint): bigint {
+  if (denominator <= 0n) throw new RangeError("The divisor must be greater than zero.");
+  return (numerator + denominator - 1n) / denominator;
 }
 
 function resolveDownPayment(terms: LoanTerms): Money {
@@ -39,7 +45,17 @@ function reconciledLevelInstallment(
   };
 }
 
-export function calculateLoan(terms: LoanTerms): LoanCalculation {
+export interface CalculationOptions {
+  /** Locale for the human-readable audit strings. Does not affect any computed value. */
+  readonly locale?: string;
+}
+
+export function calculateLoan(
+  terms: LoanTerms,
+  options: CalculationOptions = {},
+): LoanCalculation {
+  const locale = options.locale ?? DEFAULT_DISPLAY_LOCALE;
+  const money = (amount: Money) => formatMoney(amount, locale);
   const currency = terms.currency;
   const fixedDownPayment = terms.downPayment.type === "fixed" ? terms.downPayment.amount : null;
   const monetaryInputs = [
@@ -117,13 +133,13 @@ export function calculateLoan(terms: LoanTerms): LoanCalculation {
     {
       title: "Amount financed",
       formula: "Principal = Vehicle price − Down payment + Financed fees",
-      substituted: `${formatMoney(terms.vehiclePrice)} − ${formatMoney(downPaymentAmount)} + ${formatMoney(financedFees)}`,
+      substituted: `${money(terms.vehiclePrice)} − ${money(downPaymentAmount)} + ${money(financedFees)}`,
       intermediate: [
-        `Base principal = ${formatMoney(basePrincipal)}`,
-        `Financed fees = ${formatMoney(financedFees)}`,
+        `Base principal = ${money(basePrincipal)}`,
+        `Financed fees = ${money(financedFees)}`,
       ],
       rounding: ROUNDING_DESCRIPTION,
-      result: formatMoney(principal),
+      result: money(principal),
     },
   ];
 
@@ -151,29 +167,56 @@ export function calculateLoan(terms: LoanTerms): LoanCalculation {
     );
     monthlyInstallment = reconciledInstallment.regular;
     finalInstallment = reconciledInstallment.final;
+    // Flat interest is contractually fixed for the whole term, so an extra payment cannot
+    // reduce it. What it does do is clear the installment pool sooner, which ends the
+    // recurring monthly fees earlier. Modeling that keeps the headline outflow, the payment
+    // count, and the totals describing the same loan.
+    if (terms.additionalMonthlyPayment.minor > 0n && installmentPool.minor > 0n) {
+      const periodicPayment = monthlyInstallment.minor + terms.additionalMonthlyPayment.minor;
+      if (periodicPayment > 0n) {
+        const requiredPeriods = ceilDivide(installmentPool.minor, periodicPayment);
+        repaymentPeriods = Math.min(
+          terms.termMonths,
+          Math.max(1, Number(requiredPeriods)),
+        );
+        finalInstallment = Money.fromMinor(
+          installmentPool.minor - periodicPayment * BigInt(repaymentPeriods - 1),
+          currency,
+        );
+      }
+    }
     totalRepayment = principal.add(totalInterest).add(
-      monthlyFees.multiplyRatio(BigInt(terms.termMonths), 1n),
+      monthlyFees.multiplyRatio(BigInt(repaymentPeriods), 1n),
     );
     audits.push(
       {
         title: "Total flat-rate interest",
         formula: "Interest = Principal × Annual flat rate × Term in years",
-        substituted: `${formatMoney(principal)} × ${terms.annualRate.format()} × ${terms.termMonths} ÷ 12`,
-        intermediate: [`Term = ${terms.termMonths} months (${terms.termMonths} ÷ 12 years)`],
+        substituted: `${money(principal)} × ${terms.annualRate.format(locale)} × ${terms.termMonths} ÷ 12`,
+        intermediate: [
+          `Term = ${terms.termMonths} months (${terms.termMonths} ÷ 12 years)`,
+          "Flat interest is fixed for the contractual term. Extra payments shorten the payoff but do not reduce it.",
+        ],
         rounding: ROUNDING_DESCRIPTION,
-        result: formatMoney(totalInterest),
+        result: money(totalInterest),
       },
       {
         title: "Monthly installment",
         formula: "Payment = (Principal + Total interest − Balloon) ÷ Number of months",
-        substituted: `(${formatMoney(principal)} + ${formatMoney(totalInterest)} − ${formatMoney(terms.balloonPayment)}) ÷ ${terms.termMonths}`,
+        substituted: `(${money(principal)} + ${money(totalInterest)} − ${money(terms.balloonPayment)}) ÷ ${terms.termMonths}`,
         intermediate: [
-          `Regular installment = ${formatMoney(monthlyInstallment)}`,
-          `Rounding-adjusted final installment = ${formatMoney(finalInstallment)}`,
-          `Contractual balloon due separately at maturity = ${formatMoney(terms.balloonPayment)}`,
+          `Regular installment = ${money(monthlyInstallment)}`,
+          ...(terms.additionalMonthlyPayment.minor > 0n
+            ? [
+                `Planned extra payment = ${money(terms.additionalMonthlyPayment)} per month`,
+                `Modeled payments to payoff = ${repaymentPeriods} of ${terms.termMonths} scheduled`,
+              ]
+            : []),
+          `Rounding-adjusted final installment = ${money(finalInstallment)}`,
+          `Contractual balloon due separately at maturity = ${money(terms.balloonPayment)}`,
         ],
         rounding: ROUNDING_DESCRIPTION,
-        result: formatMoney(monthlyInstallment),
+        result: money(monthlyInstallment),
       },
     );
   } else {
@@ -214,29 +257,29 @@ export function calculateLoan(terms: LoanTerms): LoanCalculation {
           ? "Payment = (Principal − Balloon) ÷ Number of months"
           : "Payment = (P − B/(1+r)^n) × [r(1+r)^n] / [(1+r)^n − 1]",
         substituted: terms.annualRate.scaled === 0n
-          ? `(${formatMoney(principal)} − ${formatMoney(terms.balloonPayment)}) ÷ ${terms.termMonths}`
-          : `P = ${formatMoney(principal)}, B = ${formatMoney(terms.balloonPayment)}, r = ${monthlyRate}, n = ${terms.termMonths}`,
+          ? `(${money(principal)} − ${money(terms.balloonPayment)}) ÷ ${terms.termMonths}`
+          : `P = ${money(principal)}, B = ${money(terms.balloonPayment)}, r = ${monthlyRate}, n = ${terms.termMonths}`,
         intermediate: [
           `Monthly periodic rate = ${monthlyRate}`,
           `Scheduled installments = ${terms.termMonths}`,
           `Modeled payments to payoff = ${repaymentPeriods}`,
-          `Rounding-adjusted final scheduled installment = ${formatMoney(finalInstallment)}`,
-          `Schedule-derived interest = ${formatMoney(totalInterest)}`,
+          `Rounding-adjusted final scheduled installment = ${money(finalInstallment)}`,
+          `Schedule-derived interest = ${money(totalInterest)}`,
         ],
         rounding: ROUNDING_DESCRIPTION,
-        result: formatMoney(monthlyInstallment),
+        result: money(monthlyInstallment),
       },
       {
         title: "Total reducing-balance interest",
         formula: "Total interest = Sum of each period’s rounded interest charge",
         substituted: `Σ opening balance × (${terms.annualRate.sourcePercent}% ÷ 12) across ${schedule.length} payments`,
         intermediate: [
-          `First-period interest = ${formatMoney(schedule[0]?.interest ?? Money.zero(currency))}`,
-          `Final-period interest = ${formatMoney(schedule.at(-1)?.interest ?? Money.zero(currency))}`,
+          `First-period interest = ${money(schedule[0]?.interest ?? Money.zero(currency))}`,
+          `Final-period interest = ${money(schedule.at(-1)?.interest ?? Money.zero(currency))}`,
           "Interest decreases with the outstanding balance and any extra payments.",
         ],
         rounding: ROUNDING_DESCRIPTION,
-        result: formatMoney(totalInterest),
+        result: money(totalInterest),
       },
     );
   }
@@ -287,14 +330,14 @@ export function calculateLoan(terms: LoanTerms): LoanCalculation {
     {
       title: "Total fees",
       formula: "Fees = Financed fees + Upfront fees + Monthly fees × Modeled payment periods",
-      substituted: `${formatMoney(financedFees)} + ${formatMoney(upfrontFees)} + ${formatMoney(monthlyFees)} × ${repaymentPeriods}`,
+      substituted: `${money(financedFees)} + ${money(upfrontFees)} + ${money(monthlyFees)} × ${repaymentPeriods}`,
       intermediate: [
-        `Recurring fees over modeled payoff = ${formatMoney(recurringFeesTotal)}`,
+        `Recurring fees over modeled payoff = ${money(recurringFeesTotal)}`,
         `Modeled fee-bearing payment periods = ${repaymentPeriods}`,
         `Financed fees are already included in principal; this value describes cost composition.`,
       ],
       rounding: ROUNDING_DESCRIPTION,
-      result: formatMoney(totalFees),
+      result: money(totalFees),
     },
     {
       title: "Total repayment",
@@ -302,14 +345,14 @@ export function calculateLoan(terms: LoanTerms): LoanCalculation {
         ? "Loan repayment = Principal + Flat interest + Recurring fees"
         : "Loan repayment = Sum of scheduled payments + Extra payments + Balloon + Recurring fees",
       substituted: terms.interestMethod === "flat"
-        ? `${formatMoney(principal)} + ${formatMoney(totalInterest)} + ${formatMoney(recurringFeesTotal)}`
+        ? `${money(principal)} + ${money(totalInterest)} + ${money(recurringFeesTotal)}`
         : `${repaymentPeriods} modeled payment periods, reconciled from the amortization schedule`,
       intermediate: [
-        `Cash required upfront is shown separately: ${formatMoney(cashRequiredUpfront)}`,
-        `Effective financing cost including every configured fee = ${formatMoney(effectiveFinancingCost)}`,
+        `Cash required upfront is shown separately: ${money(cashRequiredUpfront)}`,
+        `Effective financing cost including every configured fee = ${money(effectiveFinancingCost)}`,
       ],
       rounding: ROUNDING_DESCRIPTION,
-      result: formatMoney(totalRepayment),
+      result: money(totalRepayment),
     },
   );
 

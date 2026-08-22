@@ -57,10 +57,25 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
+/**
+ * Runs before first paint so the stored choice (or the OS preference) is already on the
+ * document when it renders. Applying the theme from an effect instead produces a light flash
+ * on every load and every navigation between the calculator and the policy pages.
+ */
+const THEME_BOOTSTRAP = `(()=>{try{var k="kotse-car-loan:theme",s=localStorage.getItem(k);if(s!=="light"&&s!=="dark"){for(var i=0;i<localStorage.length;i++){var c=localStorage.key(i);if(c&&c!==k&&c.endsWith("-car-loan:theme")){var v=localStorage.getItem(c);if(v==="light"||v==="dark"){s=v;break}}}}if(s!=="light"&&s!=="dark"){s=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=s}catch(e){}})()`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" dir="ltr">
-      <body><PwaInstallProvider>{children}</PwaInstallProvider></body>
+    // The bootstrap script below stamps data-theme before React hydrates, which React would
+    // otherwise report as an attribute mismatch on this element.
+    <html lang="en" dir="ltr" suppressHydrationWarning>
+      {/* Declared as the first thing in the body rather than inside an explicit <head>: the App
+          Router owns the document head, and adding one there breaks the router's own script
+          wiring. This still runs before any content is painted. */}
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
+        <PwaInstallProvider>{children}</PwaInstallProvider>
+      </body>
     </html>
   );
 }

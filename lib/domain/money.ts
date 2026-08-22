@@ -1,4 +1,5 @@
 import { CURRENCIES, type CurrencyCode, currencyMinorFactor } from "./currency";
+import { DEFAULT_DISPLAY_LOCALE } from "../i18n/locale";
 
 export type RoundingMode = "half-up" | "down";
 
@@ -119,7 +120,7 @@ export function sumMoney(values: readonly Money[], currency: CurrencyCode): Mone
 
 export function formatMoney(
   money: Money,
-  locale = "en-AE",
+  locale: string = DEFAULT_DISPLAY_LOCALE,
   display: "code" | "symbol" = "code",
 ): string {
   const digits = CURRENCIES[money.currency].minorUnits;

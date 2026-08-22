@@ -129,6 +129,9 @@ test("ships installable offline metadata, adaptive branding, and a versioned ser
     "android-chrome-192x192.png",
     "android-chrome-512x512.png",
     "maskable-icon.svg",
+    "maskable-icon-512x512.png",
+    "screenshot-wide.png",
+    "screenshot-narrow.png",
     "safari-pinned-tab.svg",
     "kotse-logo-light-background.svg",
     "kotse-logo-dark-background.svg",
@@ -138,8 +141,14 @@ test("ships installable offline metadata, adaptive branding, and a versioned ser
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.start_url, "/");
   assert.equal(manifest.name, "Kotse Car Loan Calculator");
-  assert.deepEqual(manifest.icons.map(({ sizes }) => sizes), ["192x192", "512x512", "any"]);
-  assert.equal(manifest.icons.at(-1).purpose, "maskable");
+  // Assert the contract rather than an exact list, so adding a format does not fail the suite.
+  assert.ok(manifest.icons.some(({ sizes, purpose }) => sizes === "192x192" && purpose === "any"));
+  assert.ok(manifest.icons.some(({ sizes, purpose }) => sizes === "512x512" && purpose === "any"));
+  // Android needs a raster maskable source; an SVG alone is handled inconsistently.
+  assert.ok(manifest.icons.some(({ purpose, type }) => purpose === "maskable" && type === "image/png"));
+  // Chrome only shows its richer install prompt when both form factors are declared.
+  assert.ok(manifest.screenshots?.some(({ form_factor }) => form_factor === "wide"));
+  assert.ok(manifest.screenshots?.some(({ form_factor }) => form_factor === "narrow"));
   assert.equal(manifest.prefer_related_applications, false);
   assert.match(serviceWorker, /CACHE_VERSION/);
   assert.match(serviceWorker, /"\/terms"/);

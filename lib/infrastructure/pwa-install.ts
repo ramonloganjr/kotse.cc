@@ -191,6 +191,28 @@ export function getInstallPresentationCopy(environment: PwaEnvironment): Install
     };
   }
 
+  if (environment.browser === "firefox") {
+    // Firefox never fires beforeinstallprompt and has no "Install app" control, so the generic
+    // copy below would point at something that does not exist.
+    const androidSteps = [
+      "Open the browser menu.",
+      "Choose Install or Add to Home screen.",
+      "Confirm the app name, then select Add.",
+    ];
+    return {
+      eyebrow: "Firefox web app",
+      title: "Add Kotse to your device",
+      summary: "Keep Kotse one tap away and use core calculations even when your connection is unavailable.",
+      instructionsTitle: "Add Kotse from the Firefox menu",
+      instructionsIntro: environment.deviceType === "desktop"
+        ? "Firefox on this device cannot install web apps. Bookmark Kotse, or open it in Chrome or Edge to install it."
+        : "Firefox adds web apps from its browser menu.",
+      steps: environment.deviceType === "desktop"
+        ? ["Open the browser menu.", "Choose Bookmark this page to keep Kotse close.", "For an installable app window, open Kotse in Chrome or Edge."]
+        : androidSteps,
+    };
+  }
+
   if (environment.platform === "android") {
     return {
       eyebrow: environment.deviceType === "tablet" ? "Android tablet app" : "Android app",
