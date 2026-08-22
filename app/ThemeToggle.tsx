@@ -17,12 +17,34 @@ function applyTheme(theme: Theme): void {
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>("light");
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // Storage can be blocked, in which case the saved preference reads back as absent. Remember
+  // the choice in memory too, so a later OS change never overrides what the visitor picked.
+  const chosenExplicitly = useRef(false);
 
   useEffect(() => {
-    const savedTheme = loadThemePreference() ?? "light";
+    // The bootstrap script in the document head has already applied a theme. Adopt whatever it
+    // resolved so the icon matches the page, and fall back to the OS preference if it did not run.
+    const applied = document.documentElement.dataset.theme;
+    const savedTheme: Theme = applied === "light" || applied === "dark"
+      ? applied
+      : loadThemePreference()
+        ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     document.documentElement.dataset.theme = savedTheme;
     const frame = window.requestAnimationFrame(() => setTheme(savedTheme));
-    return () => window.cancelAnimationFrame(frame);
+
+    // Follow the OS while the visitor has not made an explicit choice of their own.
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleSystemChange = (event: MediaQueryListEvent) => {
+      if (chosenExplicitly.current || loadThemePreference() !== null) return;
+      const next: Theme = event.matches ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      setTheme(next);
+    };
+    media.addEventListener("change", handleSystemChange);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      media.removeEventListener("change", handleSystemChange);
+    };
   }, []);
 
   const toggleTheme = () => {
@@ -32,6 +54,7 @@ export function ThemeToggle() {
       startViewTransition?: (update: () => void) => { readonly ready: Promise<void> };
     };
     const update = () => {
+      chosenExplicitly.current = true;
       setTheme(nextTheme);
       applyTheme(nextTheme);
     };

@@ -12,7 +12,10 @@
   "background_color": "#f0f2f5",
   "theme_color": "#0165E1",
   "prefer_related_applications": false,
-  "categories": ["finance", "utilities"],
+  "categories": [
+    "finance",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/android-chrome-192x192.png",
@@ -27,10 +30,49 @@
       "purpose": "any"
     },
     {
+      "src": "/maskable-icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "/maskable-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshot-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Kotse car loan calculator with a live financing estimate"
+    },
+    {
+      "src": "/screenshot-narrow.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Kotse car loan calculator on a phone"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Compare loan terms",
+      "short_name": "Compare",
+      "url": "/#compare"
+    },
+    {
+      "name": "Amortization schedule",
+      "short_name": "Schedule",
+      "url": "/#schedule"
+    },
+    {
+      "name": "Saved scenarios",
+      "short_name": "Scenarios",
+      "url": "/#scenarios"
     }
   ]
 }

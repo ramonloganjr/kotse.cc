@@ -7,6 +7,7 @@ import {
   formatWorkspaceVehicle,
   hasWorkspaceContext,
   parseFinancingWorkspace,
+  normalizeFinancingWorkspace,
   sanitizeWorkspaceText,
   updateFinancingWorkspace,
 } from "../../lib/application/financing-workspace";
@@ -34,11 +35,42 @@ test("sanitizes and bounds optional consultation context", () => {
   workspace = updateFinancingWorkspace(workspace, "vehicleYear", "20A26 extra");
   workspace = updateFinancingWorkspace(workspace, "vehicleMake", "A".repeat(70));
 
-  assert.equal(workspace.customerReference, "CUST-01 scriptalert(1)/script");
+  // Typing keeps the spacing the user entered; control and markup characters never survive.
+  assert.equal(workspace.customerReference, "  CUST-01 scriptalert(1)/script  ");
   assert.equal(workspace.vehicleYear, "2026");
   assert.equal(workspace.vehicleMake.length, 48);
   assert.equal(hasWorkspaceContext(workspace), true);
   assert.equal(sanitizeWorkspaceText("A\u0000B\u007fC", 10), "ABC");
+
+  // Whitespace is tidied on commit, not on every keystroke.
+  assert.equal(
+    normalizeFinancingWorkspace(workspace).customerReference,
+    "CUST-01 scriptalert(1)/script",
+  );
+});
+
+test("multi-word context values survive keystroke-by-keystroke entry", () => {
+  // Regression guard: collapsing whitespace inside the change handler of a controlled input
+  // deletes each space as it is typed, making "Land Rover" impossible to enter.
+  let workspace = createEmptyFinancingWorkspace("dealership");
+  for (const character of "Land Rover Defender") {
+    workspace = updateFinancingWorkspace(
+      workspace,
+      "vehicleModel",
+      workspace.vehicleModel + character,
+    );
+  }
+  assert.equal(workspace.vehicleModel, "Land Rover Defender");
+
+  let organization = createEmptyFinancingWorkspace("dealership");
+  for (const character of "Al Futtaim Motors") {
+    organization = updateFinancingWorkspace(
+      organization,
+      "organizationName",
+      organization.organizationName + character,
+    );
+  }
+  assert.equal(organization.organizationName, "Al Futtaim Motors");
 });
 
 test("parses persisted workspace data defensively and formats vehicle identity", () => {

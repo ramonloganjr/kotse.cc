@@ -7,9 +7,17 @@ const CONTENT_WIDTH = PAGE_WIDTH - PAGE_MARGIN * 2;
 const CONTENT_BOTTOM = 2185;
 const FONT_FAMILY = '"Roboto Variable", Roboto, Arial, sans-serif';
 
-interface CanvasPage {
+interface DrawnText {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+}
+
+export interface CanvasPage {
   readonly canvas: HTMLCanvasElement;
   readonly context: CanvasRenderingContext2D;
+  readonly drawnText: DrawnText[];
   y: number;
 }
 
@@ -145,7 +153,17 @@ function createPage(report: BrandedReport): CanvasPage {
   context.fillStyle = report.brand.canvas;
   context.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
   context.textBaseline = "alphabetic";
-  return { canvas, context, y: 0 };
+  // Every string drawn on this page is recorded so the PDF can carry an invisible text layer
+  // over the raster. Without it the export is a picture: unsearchable, unselectable, and
+  // invisible to a screen reader.
+  const drawnText: DrawnText[] = [];
+  const nativeFillText = context.fillText.bind(context);
+  context.fillText = ((text: string, x: number, y: number, maxWidth?: number) => {
+    const size = Number.parseFloat(/(\d+(?:\.\d+)?)px/.exec(context.font)?.[1] ?? "16");
+    if (text.trim()) drawnText.push({ text, x, y, size });
+    return maxWidth === undefined ? nativeFillText(text, x, y) : nativeFillText(text, x, y, maxWidth);
+  }) as CanvasRenderingContext2D["fillText"];
+  return { canvas, context, drawnText, y: 0 };
 }
 
 function drawWordmark(
@@ -535,7 +553,7 @@ function drawNotice(
 
 export async function renderBrandedReportPages(
   report: BrandedReport,
-): Promise<readonly HTMLCanvasElement[]> {
+): Promise<readonly CanvasPage[]> {
   if (document.fonts) await document.fonts.ready;
   let logo: HTMLImageElement | null = null;
   try {
@@ -660,7 +678,7 @@ export async function renderBrandedReportPages(
   drawNotice(current, report, "Important disclaimer", report.disclaimer);
 
   pages.forEach((page, index) => drawFooter(page, report, index + 1, pages.length));
-  return pages.map((page) => page.canvas);
+  return pages;
 }
 
 function canvasToBlob(
@@ -677,28 +695,52 @@ function canvasToBlob(
   });
 }
 
+/**
+ * iOS and iPadOS Safari refuse to rasterize a canvas larger than 16,777,216 pixels and hand
+ * back an empty bitmap instead. A five-page report stacked into one image is 19.5M pixels, so
+ * the export is split into as many images as needed to stay under the cap on every device.
+ */
+const MAX_CANVAS_AREA = 16_777_216;
+const PAGE_SEPARATOR = 24;
+
+export function maxPagesPerImage(): number {
+  const perPage = PAGE_WIDTH * (PAGE_HEIGHT + PAGE_SEPARATOR);
+  return Math.max(1, Math.floor(MAX_CANVAS_AREA / perPage));
+}
+
+export function chunkPagesForImageExport<T>(pages: readonly T[]): readonly (readonly T[])[] {
+  const limit = maxPagesPerImage();
+  const chunks: T[][] = [];
+  for (let index = 0; index < pages.length; index += limit) {
+    chunks.push(pages.slice(index, index + limit));
+  }
+  return chunks;
+}
+
 export async function renderCombinedReportImage(
-  pages: readonly HTMLCanvasElement[],
+  pages: readonly CanvasPage[],
   format: "png" | "jpeg",
-): Promise<Blob> {
+): Promise<readonly Blob[]> {
   if (pages.length === 0) throw new Error("The report has no pages to export.");
-  const separator = 24;
-  const canvas = createCanvas(
-    PAGE_WIDTH,
-    pages.length * PAGE_HEIGHT + (pages.length - 1) * separator,
-  );
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Canvas rendering is not supported by this browser.");
-  context.fillStyle = "#D8DADF";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  pages.forEach((page, index) => {
-    context.drawImage(page, 0, index * (PAGE_HEIGHT + separator));
-  });
-  return canvasToBlob(
-    canvas,
-    format === "png" ? "image/png" : "image/jpeg",
-    format === "jpeg" ? 0.94 : undefined,
-  );
+  const chunks = chunkPagesForImageExport(pages);
+  return Promise.all(chunks.map((chunk) => {
+    const canvas = createCanvas(
+      PAGE_WIDTH,
+      chunk.length * PAGE_HEIGHT + (chunk.length - 1) * PAGE_SEPARATOR,
+    );
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas rendering is not supported by this browser.");
+    context.fillStyle = "#D8DADF";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    chunk.forEach((page, index) => {
+      context.drawImage(page.canvas, 0, index * (PAGE_HEIGHT + PAGE_SEPARATOR));
+    });
+    return canvasToBlob(
+      canvas,
+      format === "png" ? "image/png" : "image/jpeg",
+      format === "jpeg" ? 0.94 : undefined,
+    );
+  }));
 }
 
 function ascii(value: string): Uint8Array {
@@ -720,31 +762,67 @@ function escapePdfText(value: string): string {
   return value.replace(/[^\x20-\x7E]/g, "-").replaceAll("\\", "\\\\").replaceAll("(", "\\(").replaceAll(")", "\\)");
 }
 
+/** Escapes a string for a PDF literal, keeping non-ASCII as octal so text stays searchable. */
+function pdfLiteral(value: string): string {
+  let out = "";
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 32;
+    if (character === "\\" || character === "(" || character === ")") out += `\\${character}`;
+    else if (code < 32 || code > 126) out += code < 256 ? `\\${code.toString(8).padStart(3, "0")}` : "?";
+    else out += character;
+  }
+  return out;
+}
+
+/**
+ * Emits the recorded strings as invisible text (render mode 3) positioned over the raster, so
+ * the exported report is selectable, searchable, and readable by assistive technology.
+ */
+function textLayer(page: CanvasPage, scaleX: number, scaleY: number, pageHeightPt: number): string {
+  if (page.drawnText.length === 0) return "";
+  const lines = page.drawnText.map((item) => {
+    const size = (item.size * scaleY).toFixed(2);
+    const x = (item.x * scaleX).toFixed(2);
+    // Canvas measures from the top with an alphabetic baseline; PDF measures from the bottom.
+    const y = (pageHeightPt - item.y * scaleY).toFixed(2);
+    return `BT /F1 ${size} Tf 3 Tr 1 0 0 1 ${x} ${y} Tm (${pdfLiteral(item.text)}) Tj ET`;
+  });
+  return `\n${lines.join("\n")}`;
+}
+
 export async function renderReportPdf(
-  pages: readonly HTMLCanvasElement[],
+  pages: readonly CanvasPage[],
   report: BrandedReport,
 ): Promise<Blob> {
   if (pages.length === 0) throw new Error("The report has no pages to export.");
   const jpegData = await Promise.all(
     pages.map(async (page) => new Uint8Array(
-      await (await canvasToBlob(page, "image/jpeg", 0.95)).arrayBuffer(),
+      await (await canvasToBlob(page.canvas, "image/jpeg", 0.95)).arrayBuffer(),
     )),
   );
-  const infoObjectId = 3 + pages.length * 3;
+  const fontObjectId = 3 + pages.length * 3;
+  const infoObjectId = fontObjectId + 1;
   const objectCount = infoObjectId;
   const objects = new Map<number, readonly Uint8Array[]>();
-  objects.set(1, [ascii("<< /Type /Catalog /Pages 2 0 R >>")]);
+  objects.set(1, [ascii("<< /Type /Catalog /Pages 2 0 R /Lang (en) >>")]);
   const pageIds = pages.map((_, index) => 3 + index * 3);
   objects.set(2, [ascii(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`)]);
 
+  const PAGE_WIDTH_PT = 595.28;
+  const PAGE_HEIGHT_PT = 841.89;
+  objects.set(fontObjectId, [ascii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")]);
   pages.forEach((page, index) => {
     const pageId = pageIds[index];
     const imageId = pageId + 1;
     const contentId = pageId + 2;
-    const content = ascii("q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ");
-    objects.set(pageId, [ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`)]);
+    const scaleX = PAGE_WIDTH_PT / page.canvas.width;
+    const scaleY = PAGE_HEIGHT_PT / page.canvas.height;
+    const content = ascii(
+      `q\n${PAGE_WIDTH_PT} 0 0 ${PAGE_HEIGHT_PT} 0 0 cm\n/Im0 Do\nQ${textLayer(page, scaleX, scaleY, PAGE_HEIGHT_PT)}`,
+    );
+    objects.set(pageId, [ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH_PT} ${PAGE_HEIGHT_PT}] /Resources << /XObject << /Im0 ${imageId} 0 R >> /Font << /F1 ${fontObjectId} 0 R >> >> /Contents ${contentId} 0 R >>`)]);
     objects.set(imageId, [
-      ascii(`<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegData[index].length} >>\nstream\n`),
+      ascii(`<< /Type /XObject /Subtype /Image /Width ${page.canvas.width} /Height ${page.canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegData[index].length} >>\nstream\n`),
       jpegData[index],
       ascii("\nendstream"),
     ]);
@@ -756,7 +834,11 @@ export async function renderReportPdf(
   });
   objects.set(infoObjectId, [ascii(`<< /Title (${escapePdfText(report.brand.productName)} - ${escapePdfText(report.title)}) /Author (Kotse) /Subject (${escapePdfText(report.calculationId)}) /Creator (${escapePdfText(report.brand.productName)}) /Producer (Kotse structured export engine) >>`)]);
 
-  const chunks: Uint8Array[] = [ascii("%PDF-1.4\n%\xFF\xFF\xFF\xFF\n")];
+  // The binary marker must be raw high bytes; routing it through TextEncoder would emit the
+  // UTF-8 encoding of U+00FF instead and defeat the "this file is binary" signal.
+  const chunks: Uint8Array[] = [
+    concatenate([ascii("%PDF-1.4\n%"), new Uint8Array([0xff, 0xff, 0xff, 0xff]), ascii("\n")]),
+  ];
   const offsets = new Array<number>(objectCount + 1).fill(0);
   let byteLength = chunks[0].length;
   for (let objectId = 1; objectId <= objectCount; objectId += 1) {

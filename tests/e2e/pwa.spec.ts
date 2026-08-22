@@ -92,7 +92,11 @@ test("does not offer installation when launched in standalone display mode", asy
   await expect(page.locator(".pwa-install-card")).toHaveCount(0);
 });
 
-test("keeps the public application shell available offline", async ({ page, context }) => {
+test("keeps the public application shell available offline", async ({ page, context }, testInfo) => {
+  // Playwright's WebKit build fails with an internal error when a navigation is served from a
+  // service worker while offline emulation is on. The behaviour is covered on Chromium and
+  // Firefox; real Safari offline support is a manual release check.
+  test.skip(testInfo.project.name.includes("safari"), "Playwright WebKit cannot emulate offline service-worker navigation.");
   await page.goto("/");
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;

@@ -78,7 +78,16 @@ export function normalizeFinancingAudience(value: unknown): FinancingAudience | 
   return value === "sales-agent" || value === "automotive-company" ? "dealership" : null;
 }
 
-export function sanitizeWorkspaceText(value: string, maximumLength: number): string {
+/**
+ * Keystroke-safe cleaning for a context field.
+ *
+ * Removes control and markup characters and enforces the length bound, but deliberately
+ * preserves interior and trailing spaces: these fields are controlled inputs, so collapsing
+ * or trimming here would delete the space the moment the user types it and make multi-word
+ * values ("Land Rover") impossible to enter. Whitespace is tidied on commit instead, by
+ * {@link normalizeWorkspaceText}.
+ */
+export function sanitizeWorkspaceInput(value: string, maximumLength: number): string {
   return Array.from(value)
     .map((character) => character === "\n" || character === "\r" || character === "\t" ? " " : character)
     .filter((character) => {
@@ -86,9 +95,16 @@ export function sanitizeWorkspaceText(value: string, maximumLength: number): str
       return code >= 32 && code !== 127 && character !== "<" && character !== ">";
     })
     .join("")
-    .replace(/\s+/g, " ")
-    .trim()
     .slice(0, maximumLength);
+}
+
+/** Commit-time cleaning: everything {@link sanitizeWorkspaceInput} does, plus whitespace tidying. */
+export function sanitizeWorkspaceText(value: string, maximumLength: number): string {
+  return normalizeWorkspaceText(sanitizeWorkspaceInput(value, maximumLength));
+}
+
+function normalizeWorkspaceText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
 }
 
 export function createEmptyFinancingWorkspace(
@@ -122,8 +138,21 @@ export function updateFinancingWorkspace<K extends keyof FinancingWorkspaceDraft
   const limit = FIELD_LIMITS[fieldKey];
   const sanitized = fieldKey === "vehicleYear"
     ? textValue.replace(/\D/g, "").slice(0, limit)
-    : sanitizeWorkspaceText(textValue, limit);
+    : sanitizeWorkspaceInput(textValue, limit);
   return { ...workspace, [key]: sanitized };
+}
+
+/** Tidies whitespace across every context field. Use before saving, comparing, or exporting. */
+export function normalizeFinancingWorkspace(
+  workspace: FinancingWorkspaceDraft,
+): FinancingWorkspaceDraft {
+  const fields = Object.fromEntries(
+    (Object.keys(FIELD_LIMITS) as readonly (keyof typeof FIELD_LIMITS)[]).map((key) => [
+      key,
+      normalizeWorkspaceText(workspace[key]).slice(0, FIELD_LIMITS[key]),
+    ]),
+  ) as Omit<FinancingWorkspaceDraft, "audience">;
+  return { ...workspace, ...fields };
 }
 
 export function parseFinancingWorkspace(value: unknown): FinancingWorkspaceDraft | null {
@@ -137,11 +166,12 @@ export function parseFinancingWorkspace(value: unknown): FinancingWorkspaceDraft
     if (typeof field !== "string" || field.length > FIELD_LIMITS[key] * 2) return null;
     workspace = updateFinancingWorkspace(workspace, key, field);
   }
-  return workspace;
+  return normalizeFinancingWorkspace(workspace);
 }
 
 export function formatWorkspaceVehicle(workspace: FinancingWorkspaceDraft): string {
   return [workspace.vehicleYear, workspace.vehicleMake, workspace.vehicleModel, workspace.vehicleTrim]
+    .map((part) => part.trim())
     .filter(Boolean)
     .join(" ");
 }

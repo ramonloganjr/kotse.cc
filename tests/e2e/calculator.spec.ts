@@ -324,32 +324,57 @@ test("exports official Kotse reports in every supported format", async ({ page }
   await page.getByLabel("Organization / dealership").fill("Example Automotive");
   await page.getByRole("button", { name: "Reducing balance" }).click();
 
-  const downloadAndRead = async (buttonName: string, extension: string) => {
+  // Long reports are exported as several images so no single canvas exceeds the area mobile
+  // Safari will rasterize, so a format may produce one file or a numbered sequence.
+  const downloadAll = async (buttonName: string, extension: string) => {
     const menu = page.locator(".export-menu");
     if (!(await menu.evaluate((element) => element.hasAttribute("open")))) {
       await menu.locator("summary").click();
     }
-    const downloadPromise = page.waitForEvent("download");
+    const downloads: import("@playwright/test").Download[] = [];
+    const collect = (download: import("@playwright/test").Download) => downloads.push(download);
+    page.on("download", collect);
     await page.getByRole("button", { name: buttonName, exact: true }).click();
-    const download = await downloadPromise;
-    expect(download.suggestedFilename()).toMatch(
-      new RegExp(`-kotse-financing-report\\.${extension}$`),
-    );
-    const path = await download.path();
-    expect(path).not.toBeNull();
-    return readFile(path!);
+    await expect.poll(() => downloads.length, { timeout: 60_000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(1_500);
+    page.off("download", collect);
+
+    const pattern = downloads.length === 1
+      ? new RegExp(`-kotse-financing-report\\.${extension}$`)
+      : new RegExp(`-kotse-financing-report-part-\\d+-of-${downloads.length}\\.${extension}$`);
+    const buffers: Buffer[] = [];
+    for (const download of downloads) {
+      expect(download.suggestedFilename()).toMatch(pattern);
+      const path = await download.path();
+      expect(path).not.toBeNull();
+      buffers.push(await readFile(path!));
+    }
+    return buffers;
   };
+  const downloadAndRead = async (buttonName: string, extension: string) =>
+    (await downloadAll(buttonName, extension))[0];
 
   const pdf = await downloadAndRead("PDF report", "pdf");
   expect(pdf.subarray(0, 8).toString()).toBe("%PDF-1.4");
   expect(pdf.length).toBeGreaterThan(100_000);
   expect(pdf.toString("latin1")).toContain("Kotse Car Loan Calculator");
+  // The report carries a real text layer, so it is selectable, searchable, and readable by
+  // assistive technology rather than being a picture of a document.
+  expect(pdf.toString("latin1")).toContain("/BaseFont /Helvetica");
+  expect(pdf.toString("latin1")).toContain("3 Tr");
+  expect(pdf.toString("latin1")).toContain("/Lang (en)");
 
-  const png = await downloadAndRead("PNG image", "png");
-  expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  // iOS and iPadOS Safari refuse to rasterize a canvas above 16,777,216 pixels, so every
+  // exported image must stay under that area.
+  const MAX_CANVAS_AREA = 16_777_216;
+  const pngParts = await downloadAll("PNG image", "png");
+  for (const png of pngParts) {
+    expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(png.readUInt32BE(16) * png.readUInt32BE(20)).toBeLessThanOrEqual(MAX_CANVAS_AREA);
+  }
 
-  const jpeg = await downloadAndRead("JPEG image", "jpg");
-  expect(jpeg.subarray(0, 3).toString("hex")).toBe("ffd8ff");
+  const jpegParts = await downloadAll("JPEG image", "jpg");
+  for (const jpeg of jpegParts) expect(jpeg.subarray(0, 3).toString("hex")).toBe("ffd8ff");
 
   const menu = page.locator(".export-menu");
   if (!(await menu.evaluate((element) => element.hasAttribute("open")))) {

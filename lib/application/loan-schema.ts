@@ -1,6 +1,6 @@
 import { type CurrencyCode, currencyMinorFactor, isCurrencyCode } from "../domain/currency";
 import type { FeeTreatment, LoanTerms } from "../domain/loan";
-import { MAX_MAJOR_AMOUNT, Money, parseUnsignedScaled, roundDivide } from "../domain/money";
+import { formatMoney, MAX_MAJOR_AMOUNT, Money, parseUnsignedScaled, roundDivide } from "../domain/money";
 import { AnnualRate, RATE_SCALE } from "../domain/rate";
 
 export interface FeeDraft {
@@ -215,6 +215,18 @@ export function parseLoanDraft(draft: LoanDraft): ValidationResult<LoanTerms> {
     if (amountFinancedMinor > maximumMinor) {
       errors.fees = "Vehicle balance plus financed fees must not exceed 1 trillion major currency units.";
     }
+    // The domain throws when the balloon exceeds the amount financed. Surface it as a
+    // field error first so the calculation layer is never asked to build an impossible loan.
+    if (
+      !errors.downPayment &&
+      balloonPayment &&
+      amountFinancedMinor >= 0n &&
+      balloonPayment.minor > amountFinancedMinor
+    ) {
+      errors.balloonPayment = `Balloon payment cannot exceed the amount financed (${formatMoney(
+        Money.fromMinor(amountFinancedMinor, currency),
+      )}).`;
+    }
   }
 
   if (draft.interestMethod !== "flat" && draft.interestMethod !== "reducing") {
@@ -239,6 +251,25 @@ export function parseLoanDraft(draft: LoanDraft): ValidationResult<LoanTerms> {
   return { ok: true, value: terms, errors: {} };
 }
 
+/**
+ * Cleans pasted or typed monetary text without inventing a different number.
+ *
+ * Whitespace and common currency decoration are dropped, because removing them cannot
+ * change the value. Anything else unexpected (letters, exponent notation, arithmetic
+ * signs) is preserved so validation reports a clear error instead of silently rewriting
+ * the input: stripping characters from "1e5" would otherwise produce 15.
+ */
 export function normalizeNumericInput(value: string): string {
-  return value.replace(/[^\d.,]/g, "").slice(0, 32);
+  const withoutDecoration = value
+    .replace(/^\s*[A-Za-z]{3}\s|\s[A-Za-z]{3}\s*$/g, " ")
+    .replace(/[\s\u00a0\u202f'\u2019$\u20ac\u00a3\u00a5\u20b9\u20a8\u20b1\u20a6]/g, "");
+  const cleaned = /^[\d.,]*$/.test(withoutDecoration)
+    ? withoutDecoration
+    : Array.from(withoutDecoration)
+        .filter((character) => {
+          const code = character.codePointAt(0) ?? 0;
+          return code >= 32 && code !== 127 && character !== "<" && character !== ">";
+        })
+        .join("");
+  return cleaned.slice(0, 32);
 }

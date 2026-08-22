@@ -57,8 +57,8 @@ Kotse does not provide financing approval, lender quotations, or financial advic
 ### Currency, export, and offline support
 
 - AED, PHP, INR, PKR, BDT, NPR, LKR, EGP, USD, EUR, GBP, SAR, QAR, OMR, KWD, and BHD.
-- Locale-aware number, percentage, currency, and date formatting.
-- Structured, branded PDF, PNG, JPEG, and print-ready reports.
+- Number, percentage, currency, and date formatting that follows the visitor's own locale, with a fixed default so server and client rendering always agree.
+- Branded PDF, PNG, JPEG, and print-ready reports. PDFs carry a searchable, selectable text layer over the rendered page, and long reports are split across several images so no single canvas exceeds the size mobile browsers will rasterize.
 - Installable Progressive Web App with platform-aware installation guidance.
 - Versioned offline application shell and update handling.
 - Local scenario persistence with defensive parsing and no account requirement.
@@ -66,8 +66,8 @@ Kotse does not provide financing approval, lender quotations, or financial advic
 ### Product quality
 
 - Strict TypeScript and domain-oriented module boundaries.
-- Material 3 design tokens, light and dark themes, responsive layouts, and RTL-ready logical properties.
-- Keyboard navigation, semantic HTML, visible focus states, reduced-motion support, and accessible validation.
+- Material 3 design tokens, light and dark themes that follow the operating system preference, responsive layouts with safe-area insets, and RTL-ready logical properties.
+- Keyboard navigation, semantic HTML, visible focus states, focus-trapped dialogs, reduced-motion support, and accessible validation.
 - Bounded and schema-validated inputs, safe local serialization, and secure export text handling.
 - Versioned Terms of Use, Privacy Policy, Financial Disclaimer, and About experiences.
 

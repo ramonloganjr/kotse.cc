@@ -8,7 +8,7 @@ import {
 import { ThemeToggle } from "./ThemeToggle";
 import { InstallAppButton } from "./pwa/PwaInstallProvider";
 
-export function InformationHeader({ currentPage }: { readonly currentPage: InformationPageId }) {
+export function InformationHeader({ currentPage }: { readonly currentPage: InformationPageId | "none" }) {
   return (
     <header className="legal-topbar">
       <Link
