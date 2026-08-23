@@ -27,9 +27,17 @@ test("server-renders the complete financial application shell", async () => {
   const html = await response.text();
   assert.match(html, /<title>Kotse Car Loan Calculator<\/title>/i);
   assert.match(html, /Know the real cost/);
-  assert.match(html, /Estimated monthly payment/i);
+  // A first visit is served empty: the friendly starting state, no result, and no seeded
+  // financing figures anywhere in the markup.
+  assert.match(html, /Ready for a new calculation/i);
+  assert.doesNotMatch(html, /How was this calculated/i);
+  assert.doesNotMatch(html, /class="estimate-amount"/);
+  assert.doesNotMatch(html, /value="55365"/);
+  assert.doesNotMatch(html, /value="11073"/);
+  assert.doesNotMatch(html, /value="3\.59"/);
+  assert.doesNotMatch(html, /value="900"/);
   assert.match(html, /Flat rate is not APR/i);
-  assert.match(html, /Save scenario/i);
+  assert.match(html, /Build your estimate/i);
   assert.match(html, /Clear form/i);
   assert.match(html, /informational and comparison purposes only/i);
   assert.match(html, /href="\/about"/i);
