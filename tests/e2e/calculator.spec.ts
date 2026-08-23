@@ -7,12 +7,92 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator(".app-frame")).toHaveAttribute("data-hydrated", "true");
 });
 
-test("calculates the verified default fixture and exposes its formula", async ({ page }) => {
+/**
+ * The calculator now opens empty, so any test that needs a result enters the independently
+ * verified fixture first: AED 44,292 principal, 3.59% flat, 60 months -> AED 870.71.
+ */
+async function enterVerifiedFixture(page: import("@playwright/test").Page) {
+  await page.getByLabel("Currency").selectOption("AED");
+  await page.getByLabel("Vehicle price").fill("55365");
+  await page.getByLabel("Down payment").fill("11073");
+  await page.getByLabel("Annual interest rate").fill("3.59");
+  await page.getByLabel("Custom term").fill("60");
+  await expect(page.getByText(/AED\s*870\.71/).first()).toBeVisible();
+}
+
+test("opens a first visit with every field empty in both workspaces", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: "Ready for a new calculation" })).toBeVisible();
+  await expect(page.getByLabel("Currency")).toHaveValue("");
+  await expect(page.getByLabel("Currency")).toHaveClass("select-placeholder");
+  await expect(page.getByLabel("Vehicle price")).toHaveValue("");
+  await expect(page.getByLabel("Down payment")).toHaveValue("");
+  await expect(page.getByLabel("Annual interest rate")).toHaveValue("");
+  await expect(page.getByLabel("Custom term")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Fixed amount" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Flat rate" })).toHaveAttribute("aria-pressed", "true");
+  // Nothing has been entered yet, so the first visit must not open on validation errors.
+  await expect(page.locator(".field-error")).toHaveCount(0);
+  await expect(page.locator(".advanced-card")).not.toHaveAttribute("open", "");
+
+  await page.locator(".advanced-card summary").click();
+  await expect(page.getByLabel("Processing fee")).toHaveValue("");
+  await expect(page.getByLabel("Bank fee")).toHaveValue("");
+  await expect(page.getByLabel("Insurance")).toHaveValue("");
+  await expect(page.getByLabel("Registration")).toHaveValue("");
+  await expect(page.getByLabel("Balloon / final payment")).toHaveValue("");
+  await expect(page.getByLabel("Additional monthly payment")).toHaveValue("");
+  await page.locator(".advanced-card summary").click();
+
+  await page.getByLabel("Workspace").selectOption("dealership");
+  await expect(page.getByRole("heading", { name: "Ready for a new calculation" })).toBeVisible();
+  await expect(page.getByLabel("Vehicle price")).toHaveValue("");
+  await expect(page.getByLabel("Annual interest rate")).toHaveValue("");
+  await expect(page.locator(".field-error")).toHaveCount(0);
+  for (const label of [
+    "Customer reference",
+    "Estimate reference",
+    "Vehicle year",
+    "Make",
+    "Model",
+    "Trim / variant",
+    "Stock / listing reference",
+    "Organization / dealership",
+    "Prepared by",
+    "Market / country",
+  ]) {
+    await expect(page.getByLabel(label)).toHaveValue("");
+  }
+});
+
+test("never restores a saved scenario into the form on a later visit", async ({ page }) => {
+  await enterVerifiedFixture(page);
+  await page.getByRole("button", { name: /Save scenario/i }).click();
+  await page.getByLabel("Scenario name").fill("Earlier estimate");
+  await page
+    .getByRole("dialog", { name: "Name this scenario" })
+    .getByRole("button", { name: "Save scenario", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("saved on this device");
+
+  await page.reload();
+  await expect(page.locator(".app-frame")).toHaveAttribute("data-hydrated", "true");
+  await expect(page.getByRole("heading", { name: "Ready for a new calculation" })).toBeVisible();
+  await expect(page.getByLabel("Currency")).toHaveValue("");
+  await expect(page.getByLabel("Vehicle price")).toHaveValue("");
+  await expect(page.getByLabel("Annual interest rate")).toHaveValue("");
+  await expect(page.locator(".field-error")).toHaveCount(0);
+
+  // The estimate is not restored, but it is also not lost.
+  await page.getByRole("button", { name: "Scenarios" }).first().click();
+  await expect(page.getByRole("heading", { name: "Earlier estimate" })).toBeVisible();
+});
+
+test("calculates the verified fixture and exposes its formula", async ({ page }) => {
   await expect(page.getByText("YOUR FINANCING", { exact: true })).toHaveCSS(
     "text-decoration-line",
     "none",
   );
-  await expect(page.getByText(/AED\s*870\.71/).first()).toBeVisible();
+  await enterVerifiedFixture(page);
   await page.getByRole("button", { name: /How was this calculated/i }).click();
   await expect(page.getByRole("dialog", { name: /Monthly installment/i })).toBeVisible();
   await expect(page.getByText(/Payment = \(Principal \+ Total interest/)).toBeVisible();
@@ -125,7 +205,12 @@ test("uses regular, bounded placeholder typography across shared text fields", a
       if (canvasContext) {
         canvasContext.font = `${placeholderStyle.fontStyle} ${placeholderStyle.fontWeight} ${placeholderStyle.fontSize} ${placeholderStyle.fontFamily}`;
       }
-      const availableWidth = input.clientWidth
+      // Firefox reports clientWidth for native text inputs without the inline padding,
+      // while Chromium and WebKit include it. Start from the rendered border box so the
+      // fit check measures the same physical space in every engine.
+      const availableWidth = input.getBoundingClientRect().width
+        - Number.parseFloat(inputStyle.borderInlineStartWidth)
+        - Number.parseFloat(inputStyle.borderInlineEndWidth)
         - Number.parseFloat(inputStyle.paddingInlineStart)
         - Number.parseFloat(inputStyle.paddingInlineEnd);
       const placeholderWidth = canvasContext?.measureText(input.placeholder).width ?? 0;
@@ -163,6 +248,7 @@ test("uses regular, bounded placeholder typography across shared text fields", a
 });
 
 test("switches to reducing balance and produces a zero-residual schedule", async ({ page }) => {
+  await enterVerifiedFixture(page);
   await page.getByRole("button", { name: "Reducing balance" }).click();
   await page.getByRole("button", { name: "Schedule" }).first().click();
   await expect(page.getByRole("heading", { name: /Your balance, payment by payment/i })).toBeVisible();
@@ -172,6 +258,7 @@ test("switches to reducing balance and produces a zero-residual schedule", async
 });
 
 test("compares a custom selected term with common alternatives", async ({ page }) => {
+  await enterVerifiedFixture(page);
   await page.getByLabel("Custom term").fill("42");
   await page.getByRole("button", { name: /^Compare/i }).click();
   await expect(page.getByRole("rowheader", { name: /42 months Selected/i })).toBeVisible();
@@ -179,6 +266,7 @@ test("compares a custom selected term with common alternatives", async ({ page }
 });
 
 test("saves and reopens a private scenario", async ({ page }) => {
+  await enterVerifiedFixture(page);
   await page.getByRole("button", { name: /Save scenario/i }).click();
   await page.getByLabel("Scenario name").fill("20% down plan");
   await page
@@ -197,6 +285,7 @@ test("adapts between car buyer and dealership workflows and compares consultatio
   await expect(page.getByLabel("Customer reference")).toHaveCount(0);
 
   await expect(page.getByLabel("Workspace").locator("option")).toHaveCount(2);
+  await enterVerifiedFixture(page);
   await page.getByLabel("Workspace").selectOption("dealership");
   await expect(page.getByRole("heading", { name: "Turn vehicle details into clear financing scenarios." })).toBeVisible();
   await expect(page.getByLabel("Customer reference")).toBeVisible();
@@ -316,6 +405,7 @@ test("renders compact footer social links as icons without circular containers",
 test("exports official Kotse reports in every supported format", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.includes("mobile"), "The export renderer is covered once on desktop.");
   test.setTimeout(240_000);
+  await enterVerifiedFixture(page);
   await page.getByLabel("Workspace").selectOption("dealership");
   await page.getByLabel("Customer reference").fill("CLIENT-014");
   await page.getByLabel("Vehicle year").fill("2026");

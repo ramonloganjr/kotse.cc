@@ -42,6 +42,11 @@ function createStandardFees(amount: string): readonly FeeDraft[] {
   return STANDARD_FEE_DRAFTS.map((fee) => ({ ...fee, amount }));
 }
 
+/**
+ * The independently verified reference fixture behind the financial test suite and the
+ * methodology document. It is deliberately not the calculator's initial state: a first
+ * visit starts empty, from {@link createClearedLoanDraft}.
+ */
 export const DEFAULT_DRAFT: LoanDraft = {
   currency: "AED",
   vehiclePrice: "55365",
