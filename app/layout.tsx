@@ -1,21 +1,33 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import "@fontsource-variable/roboto";
-import { PRODUCT_CONFIG } from "@/lib/config/product";
+import { PRODUCT_CONFIG, SOCIAL_IMAGE_PATH } from "@/lib/config/product";
+import { buildStructuredData, serializeStructuredData } from "@/lib/config/structured-data";
 import { PwaInstallProvider } from "./pwa/PwaInstallProvider";
 import "./globals.css";
 
-export async function generateMetadata(): Promise<Metadata> {
+/** The request's public origin, used for absolute metadata and structured-data URLs. */
+async function resolveOrigin(): Promise<URL> {
   const requestHeaders = await headers();
   const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "localhost:3000";
   const protocol = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  const origin = new URL(`${protocol}://${host}`);
-  const socialImage = new URL(PRODUCT_CONFIG.socialImage.src, origin).toString();
+  return new URL(`${protocol}://${host}`);
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const origin = await resolveOrigin();
+  const socialImage = new URL(SOCIAL_IMAGE_PATH, origin).toString();
   return {
     metadataBase: origin,
     title: PRODUCT_CONFIG.name,
     description: "Transparent, precise car financing estimates, comparisons, and amortization schedules.",
     applicationName: PRODUCT_CONFIG.name,
+    // One author of record for the whole site. `authors` emits <meta name="author"> and
+    // <link rel="author">; creator and publisher name the same person for consumers that read
+    // those instead. The structured-data graph below points at this person by @id.
+    authors: [{ name: PRODUCT_CONFIG.developer.name, url: PRODUCT_CONFIG.developer.website }],
+    creator: PRODUCT_CONFIG.developer.name,
+    publisher: PRODUCT_CONFIG.developer.name,
     manifest: "/site.webmanifest",
     icons: {
       icon: [
@@ -33,6 +45,8 @@ export async function generateMetadata(): Promise<Metadata> {
       title: PRODUCT_CONFIG.name,
       description: "Know the real cost before you commit.",
       type: "website",
+      siteName: PRODUCT_CONFIG.name,
+      locale: "en",
       images: [{
         url: socialImage,
         width: PRODUCT_CONFIG.socialImage.width,
@@ -64,7 +78,8 @@ export const viewport: Viewport = {
  */
 const THEME_BOOTSTRAP = `(()=>{try{var k="kotse-car-loan:theme",s=localStorage.getItem(k);if(s!=="light"&&s!=="dark"){for(var i=0;i<localStorage.length;i++){var c=localStorage.key(i);if(c&&c!==k&&c.endsWith("-car-loan:theme")){var v=localStorage.getItem(c);if(v==="light"||v==="dark"){s=v;break}}}}if(s!=="light"&&s!=="dark"){s=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=s}catch(e){}})()`;
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const structuredData = serializeStructuredData(buildStructuredData(await resolveOrigin()));
   return (
     // The bootstrap script below stamps data-theme before React hydrates, which React would
     // otherwise report as an attribute mismatch on this element.
@@ -74,6 +89,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           wiring. This still runs before any content is painted. */}
       <body>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
         <PwaInstallProvider>{children}</PwaInstallProvider>
       </body>
     </html>

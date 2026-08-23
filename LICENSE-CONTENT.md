@@ -21,7 +21,7 @@ Third-party packages, fonts, icons, images, and other third-party materials rema
 
 When reusing covered material, provide appropriate credit, link to the source and the CC BY 4.0 license, and indicate whether changes were made. A suitable attribution is:
 
-> Kotse Car Loan Calculator content by Ramon Logan Jr., licensed under CC BY 4.0. Source: https://github.com/ramonloganjr/kotse.cc. Changes: [describe changes, if any].
+> Car Loan Finance Estimator content by Ramon Logan Jr., licensed under CC BY 4.0. Source: https://github.com/ramonloganjr/kotse.cc. Changes: [describe changes, if any].
 
 Attribution does not imply endorsement by the project or its author.
 

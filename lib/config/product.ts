@@ -1,14 +1,22 @@
 export const PRODUCT_CONFIG = {
-  name: "Kotse Car Loan Calculator",
+  name: "Car Loan Finance Estimator",
   shortName: "Kotse",
   version: "1.0.0",
   description:
     "A precise, transparent car financing calculator for comparing costs before speaking with a lender or dealer.",
   socialImage: {
     src: "/og.png",
+    /**
+     * Social networks, link unfurlers, and CDNs cache a preview against its URL, and the
+     * artwork is republished under the same filename. This token is the first eight hex
+     * characters of the file's SHA-256; recompute it whenever public/og.png changes so every
+     * consumer requests a URL none of those caches has seen.
+     *   shasum -a 256 public/og.png
+     */
+    revision: "44caa731",
     width: 1200,
     height: 630,
-    alt: "Kotse Car Loan Calculator. Know the real cost before you commit.",
+    alt: "Your personal Car Loan Finance Estimator, shown on a laptop, tablet, and phone beside a car.",
   },
   developer: {
     name: "Ramon Logan Jr.",
@@ -32,6 +40,9 @@ export const PRODUCT_CONFIG = {
     },
   },
 } as const;
+
+/** The social image path every surface must publish, carrying the cache-busting revision. */
+export const SOCIAL_IMAGE_PATH = `${PRODUCT_CONFIG.socialImage.src}?v=${PRODUCT_CONFIG.socialImage.revision}`;
 
 export const APP_ROUTES = {
   home: "/",

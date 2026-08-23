@@ -1,4 +1,4 @@
-const CACHE_VERSION = "kotse-shell-v7";
+const CACHE_VERSION = "kotse-shell-v8";
 const NAVIGATION_ROUTES = ["/", "/about", "/terms", "/privacy", "/disclaimer"];
 const CORE_ASSETS = [
   ...NAVIGATION_ROUTES,

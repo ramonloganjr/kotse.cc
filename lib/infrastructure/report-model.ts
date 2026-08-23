@@ -1,3 +1,4 @@
+import { PRODUCT_CONFIG } from "../config/product";
 import type { FormulaAudit, LoanCalculation } from "../domain/loan";
 import { formatMoney } from "../domain/money";
 import { formatScaledPercentage } from "../domain/rate";
@@ -10,7 +11,8 @@ import {
 } from "../application/financing-workspace";
 
 export const REPORT_BRAND = {
-  productName: "Kotse Car Loan Calculator",
+  productName: "Car Loan Finance Estimator",
+  author: PRODUCT_CONFIG.developer.name,
   descriptor: "Transparent financing estimate",
   primary: "#0165E1",
   secondary: "#17A9FD",
@@ -24,7 +26,7 @@ export const REPORT_BRAND = {
   logo: "/kotse-logo-light-background.svg",
 } as const;
 
-export const DISCLAIMER = "Kotse Car Loan Calculator provides estimates for informational and comparison purposes only. Actual financing rates, APR, fees, insurance, repayment amounts, early-settlement charges, and approval conditions may vary by bank, lender, dealership, jurisdiction, and borrower eligibility. Always verify the final quotation and contractual terms with the financing institution.";
+export const DISCLAIMER = "Car Loan Finance Estimator provides estimates for informational and comparison purposes only. Actual financing rates, APR, fees, insurance, repayment amounts, early-settlement charges, and approval conditions may vary by bank, lender, dealership, jurisdiction, and borrower eligibility. Always verify the final quotation and contractual terms with the financing institution.";
 
 export interface ReportMetric {
   readonly label: string;

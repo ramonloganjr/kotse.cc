@@ -36,6 +36,7 @@ import {
   updateFinancingWorkspace,
   type FinancingWorkspaceDraft,
 } from "@/lib/application/financing-workspace";
+import { PRODUCT_CONFIG } from "@/lib/config/product";
 import { maximumVehiclePriceForPayment, requiredDownPaymentForTarget } from "@/lib/domain/affordability";
 import { calculateLoan } from "@/lib/domain/calculator";
 import { compareTerms } from "@/lib/domain/comparison";
@@ -566,7 +567,7 @@ function CalculatorWorkspace() {
     <div className="app-frame" ref={appFrameRef} data-hydrated="false">
       <a className="skip-link" href="#main-content">Skip to calculator</a>
       <header className="topbar">
-        <button className="brand" type="button" onClick={() => selectView("calculator")} aria-label={`${en.productName} ${en.productDescriptor} home`}><BrandLogo /><span className="brand-copy"><strong>{en.productDescriptor}</strong><small>Transparent financing estimates</small></span></button>
+        <button className="brand" type="button" onClick={() => selectView("calculator")} aria-label={`${PRODUCT_CONFIG.name} home`}><BrandLogo /><span className="brand-copy"><strong>{en.productDescriptor}</strong><small>Transparent financing estimates</small></span></button>
         <nav className="desktop-tabs" aria-label="Primary navigation"><NavButton view="calculator" active={view === "calculator"} icon={Calculator01Icon} onSelect={selectView}>Calculator</NavButton><NavButton view="compare" active={view === "compare"} icon={Analytics01Icon} onSelect={selectView}>Compare terms</NavButton><NavButton view="schedule" active={view === "schedule"} icon={Calendar03Icon} onSelect={selectView}>Schedule</NavButton><NavButton view="scenarios" active={view === "scenarios"} icon={Layers01Icon} onSelect={selectView}>Scenarios</NavButton></nav>
         <div className="top-actions"><InstallAppButton /><a className="privacy-chip" href="/privacy" title={en.privateByDesign}><AppIcon icon={ShieldKeyIcon} size={18} /> Private</a><ThemeToggle /></div>
       </header>

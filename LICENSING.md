@@ -1,6 +1,6 @@
 # Kotse repository licensing guide
 
-Kotse Car Loan Calculator is distributed as an open-source initiative under two licenses. Each license applies to a different category of material.
+Car Loan Finance Estimator is distributed as an open-source initiative under two licenses. Each license applies to a different category of material.
 
 ## License scopes
 
@@ -23,14 +23,14 @@ The content license in [`LICENSE-CONTENT.md`](./LICENSE-CONTENT.md) permits shar
 
 When reusing covered content:
 
-1. Credit Kotse Car Loan Calculator and Ramon Logan Jr.
+1. Credit Car Loan Finance Estimator and Ramon Logan Jr.
 2. Link to the source repository and the CC BY 4.0 license.
 3. Indicate whether the material was modified.
 4. Do not imply endorsement by the project or its author.
 
 Suggested attribution:
 
-> Kotse Car Loan Calculator content by Ramon Logan Jr., licensed under CC BY 4.0. Source: https://github.com/ramonloganjr/kotse.cc. Changes: [describe changes, if any].
+> Car Loan Finance Estimator content by Ramon Logan Jr., licensed under CC BY 4.0. Source: https://github.com/ramonloganjr/kotse.cc. Changes: [describe changes, if any].
 
 ## Third-party materials
 

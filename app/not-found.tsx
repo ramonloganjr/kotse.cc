@@ -6,7 +6,7 @@ import { InformationHeader } from "./InformationHeader";
 
 export const metadata: Metadata = {
   title: `Page not found | ${PRODUCT_CONFIG.name}`,
-  description: "The page you followed is not part of Kotse. Return to the car loan calculator.",
+  description: "The page you followed is not part of Kotse. Return to the finance estimator.",
 };
 
 export default function NotFound() {
