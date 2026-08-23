@@ -14,10 +14,38 @@ async function render(pathname = "/") {
 }
 
 function assertUsesDefaultSocialImage(html) {
-  assert.match(html, /<meta property="og:image" content="http:\/\/localhost(?::3000)?\/og\.png"\s*\/?>/i);
+  // The published URL carries the revision token, so a republished image under the same
+  // filename is a URL no crawler, unfurler, or CDN has cached.
+  const versioned = String.raw`http:\/\/localhost(?::3000)?\/og\.png\?v=[0-9a-f]{8}`;
+  assert.match(html, new RegExp(`<meta property="og:image" content="${versioned}"\\s*\\/?>`, "i"));
   assert.match(html, /<meta property="og:image:width" content="1200"\s*\/?>/i);
   assert.match(html, /<meta property="og:image:height" content="630"\s*\/?>/i);
-  assert.match(html, /<meta name="twitter:image" content="http:\/\/localhost(?::3000)?\/og\.png"\s*\/?>/i);
+  assert.match(html, new RegExp(`<meta name="twitter:image" content="${versioned}"\\s*\\/?>`, "i"));
+  assert.doesNotMatch(html, /content="http:\/\/localhost(?::3000)?\/og\.png"/i, "unversioned social image URL");
+}
+
+function assertNamesTheAuthor(html) {
+  const author = "Ramon Logan Jr.";
+  const meta = (name) => html.match(new RegExp(`<meta name="${name}" content="([^"]*)"`, "i"))?.[1];
+  assert.equal(meta("author"), author);
+  assert.equal(meta("creator"), author);
+  assert.equal(meta("publisher"), author);
+  assert.match(html, /<link rel="author" href="https:\/\/ramonloganjr\.com\/"\s*\/?>/i);
+
+  // One definition of each, so nothing downstream has to reconcile conflicting authors.
+  // Only real script elements count: the RSC payload also mentions the type as escaped text.
+  assert.equal((html.match(/<meta name="author"/gi) ?? []).length, 1);
+  assert.equal((html.match(/<script type="application\/ld\+json">/gi) ?? []).length, 1);
+
+  const jsonLd = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/is)?.[1];
+  assert.ok(jsonLd, "structured data block");
+  const graph = JSON.parse(jsonLd)["@graph"];
+  const people = graph.filter((node) => node["@type"] === "Person");
+  assert.equal(people.length, 1);
+  assert.equal(people[0].name, author);
+  for (const node of graph.filter((node) => node["@type"] !== "Person")) {
+    assert.deepEqual(node.author, { "@id": people[0]["@id"] }, node["@type"]);
+  }
 }
 
 test("server-renders the complete financial application shell", async () => {
@@ -25,7 +53,7 @@ test("server-renders the complete financial application shell", async () => {
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
   const html = await response.text();
-  assert.match(html, /<title>Kotse Car Loan Calculator<\/title>/i);
+  assert.match(html, /<title>Car Loan Finance Estimator<\/title>/i);
   assert.match(html, /Know the real cost/);
   // A first visit is served empty: the friendly starting state, no result, and no seeded
   // financing figures anywhere in the markup.
@@ -54,6 +82,7 @@ test("server-renders the complete financial application shell", async () => {
   assert.match(html, /apple-touch-icon\.png/i);
   assert.match(html, /safari-pinned-tab\.svg/i);
   assertUsesDefaultSocialImage(html);
+  assertNamesTheAuthor(html);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
 
@@ -79,6 +108,7 @@ test("server-renders versioned legal pages with complete cross-navigation", asyn
     assert.match(html, /href="\/disclaimer"/i);
     assert.match(html, /href="\/about"/i);
     assertUsesDefaultSocialImage(html);
+    assertNamesTheAuthor(html);
   }
 });
 
@@ -103,6 +133,7 @@ test("server-renders the About experience with safe developer links and complete
   assert.match(html, /href="\/privacy"/i);
   assert.match(html, /href="\/disclaimer"/i);
   assertUsesDefaultSocialImage(html);
+  assertNamesTheAuthor(html);
 
   for (const href of [
     "https://www.linkedin.com/in/ramon-logan-jr/",
@@ -148,7 +179,7 @@ test("ships installable offline metadata, adaptive branding, and a versioned ser
   const manifest = JSON.parse(manifestRaw);
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.start_url, "/");
-  assert.equal(manifest.name, "Kotse Car Loan Calculator");
+  assert.equal(manifest.name, "Car Loan Finance Estimator");
   // Assert the contract rather than an exact list, so adding a format does not fail the suite.
   assert.ok(manifest.icons.some(({ sizes, purpose }) => sizes === "192x192" && purpose === "any"));
   assert.ok(manifest.icons.some(({ sizes, purpose }) => sizes === "512x512" && purpose === "any"));

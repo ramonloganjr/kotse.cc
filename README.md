@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="./public/og.png" width="1200" alt="Kotse Car Loan Calculator. Know the real cost before you commit.">
+  <img src="./public/og.png" width="1200" alt="Your personal Car Loan Finance Estimator, shown on a laptop, tablet, and phone beside a car.">
 </p>
 
-<h1 align="center">Kotse Car Loan Calculator</h1>
+<h1 align="center">Car Loan Finance Estimator</h1>
 
 <p align="center">
   A precise, transparent, privacy-conscious automotive financing platform for car buyers and dealership teams.
@@ -197,7 +197,17 @@ For implementation details, see [Security and accessibility](./docs/SECURITY-ACC
 - [Legal policy maintenance](./docs/LEGAL-POLICIES.md)
 - [Licensing guide](./LICENSING.md)
 
-Product identity, application routes, version metadata, the default Open Graph image, and official developer URLs are centralized in [`lib/config/product.ts`](./lib/config/product.ts).
+Product identity, application routes, version metadata, the Open Graph image, the author of record, and official developer URLs are centralized in [`lib/config/product.ts`](./lib/config/product.ts). The site-wide Schema.org graph in [`lib/config/structured-data.ts`](./lib/config/structured-data.ts) reads from that same configuration, so the author is defined once and referenced by `@id` everywhere else.
+
+The social preview at [`public/og.png`](./public/og.png) is republished under a stable filename, so `socialImage.revision` carries the first eight characters of the file's SHA-256 (`44caa731`) and is appended to the published URL as `?v=`. Recompute it with `shasum -a 256 public/og.png` whenever the artwork changes, and bump `CACHE_VERSION` in [`public/sw.js`](./public/sw.js) so installed service workers discard their cached copy.
+
+The end-to-end suite runs against the dev server by default. Point it at a production preview to exercise the built client bundle, which is where a dev-only difference can hide a defect:
+
+```bash
+npm run build
+PORT=3100 npm start &
+PLAYWRIGHT_BASE_URL=http://localhost:3100 npx playwright test
+```
 
 ## Deployment
 
@@ -240,4 +250,4 @@ Read [LICENSING.md](./LICENSING.md) for the complete scope guide and attribution
 
 ## Disclaimer
 
-Kotse Car Loan Calculator provides estimates for informational and comparison purposes only. Actual financing rates, APR, fees, insurance, repayment amounts, early-settlement charges, and approval conditions may vary by bank, lender, dealership, jurisdiction, and borrower eligibility. Always verify the final quotation and contractual terms with the financing institution.
+Car Loan Finance Estimator provides estimates for informational and comparison purposes only. Actual financing rates, APR, fees, insurance, repayment amounts, early-settlement charges, and approval conditions may vary by bank, lender, dealership, jurisdiction, and borrower eligibility. Always verify the final quotation and contractual terms with the financing institution.

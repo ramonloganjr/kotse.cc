@@ -25,14 +25,14 @@ const terms: PolicyDocument = {
   slug: "terms",
   title: "Terms of Use",
   eyebrow: "Legal terms",
-  summary: "These Terms explain the rules for accessing and using Kotse Car Loan Calculator, including its calculations, comparisons, simulations, saved scenarios, and exported reports.",
+  summary: "These Terms explain the rules for accessing and using Car Loan Finance Estimator, including its calculations, comparisons, simulations, saved scenarios, and exported reports.",
   effectiveNotice: "By accessing or using Kotse, you agree to these Terms. If you do not agree, do not use the application.",
   sections: [
     {
       id: "scope-and-acceptance",
       title: "Scope and acceptance",
       paragraphs: [
-        "Kotse Car Loan Calculator, referred to as Kotse, is a general-purpose vehicle financing estimation tool. These Terms apply to the website, installable application, offline features, calculation engine, scenario tools, amortization schedules, and exports made available through Kotse.",
+        "Car Loan Finance Estimator, referred to as Kotse, is a general-purpose vehicle financing estimation tool. These Terms apply to the website, installable application, offline features, calculation engine, scenario tools, amortization schedules, and exports made available through Kotse.",
         "In these Terms, the operator means the person or entity that publishes the particular Kotse deployment you are using. References to Kotse also include the application owner, developer, contributors, distributors, and licensors where the context requires.",
         "You may use Kotse only if you have legal capacity to accept these Terms. If you use Kotse for a business or another person, you confirm that you have authority to act for them and that they also accept these Terms.",
       ],

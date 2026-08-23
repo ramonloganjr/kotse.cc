@@ -238,6 +238,11 @@ export function printBrandedReport(report: BrandedReport): void {
   const target = popup.document;
   target.title = `${report.calculationId} - ${report.brand.productName}`;
   target.documentElement.lang = "en";
+  // The saved or printed report carries the same author of record as the site metadata.
+  const authorMeta = target.createElement("meta");
+  authorMeta.name = "author";
+  authorMeta.content = report.brand.author;
+  target.head.append(authorMeta);
 
   document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]').forEach((source) => {
     const link = target.createElement("link");

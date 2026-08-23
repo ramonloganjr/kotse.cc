@@ -1,6 +1,5 @@
 export const en = {
-  productName: "Kotse",
-  productDescriptor: "Car Loan Calculator",
+  productDescriptor: "Car Loan Finance Estimator",
   estimatedPayment: "Estimated monthly payment",
   estimateLabel: "Estimate — not a financing offer",
   privateByDesign: "Private by design. Your scenarios stay on this device.",

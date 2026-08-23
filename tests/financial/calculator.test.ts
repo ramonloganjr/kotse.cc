@@ -50,7 +50,7 @@ test("creates a fresh, country-neutral draft for clearing the form", () => {
 test("builds every export from the official Kotse brand and structured financial data", () => {
   const result = calculate();
   const report = buildBrandedReport(result);
-  assert.equal(report.brand.productName, "Kotse Car Loan Calculator");
+  assert.equal(report.brand.productName, "Car Loan Finance Estimator");
   assert.equal(report.brand.primary, "#0165E1");
   assert.equal(report.brand.secondary, "#17A9FD");
   assert.equal(report.brand.logo, "/kotse-logo-light-background.svg");

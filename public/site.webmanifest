@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "Kotse Car Loan Calculator",
+  "name": "Car Loan Finance Estimator",
   "short_name": "Kotse",
   "description": "Transparent, precise car financing estimates, comparisons, and amortization schedules.",
   "start_url": "/",
@@ -48,14 +48,14 @@
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Kotse car loan calculator with a live financing estimate"
+      "label": "Car Loan Finance Estimator with a live financing estimate"
     },
     {
       "src": "/screenshot-narrow.png",
       "sizes": "540x960",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Kotse car loan calculator on a phone"
+      "label": "Car Loan Finance Estimator on a phone"
     }
   ],
   "shortcuts": [

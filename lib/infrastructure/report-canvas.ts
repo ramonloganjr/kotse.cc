@@ -832,7 +832,7 @@ export async function renderReportPdf(
       ascii("\nendstream"),
     ]);
   });
-  objects.set(infoObjectId, [ascii(`<< /Title (${escapePdfText(report.brand.productName)} - ${escapePdfText(report.title)}) /Author (Kotse) /Subject (${escapePdfText(report.calculationId)}) /Creator (${escapePdfText(report.brand.productName)}) /Producer (Kotse structured export engine) >>`)]);
+  objects.set(infoObjectId, [ascii(`<< /Title (${escapePdfText(report.brand.productName)} - ${escapePdfText(report.title)}) /Author (${escapePdfText(report.brand.author)}) /Subject (${escapePdfText(report.calculationId)}) /Creator (${escapePdfText(report.brand.productName)}) /Producer (Kotse structured export engine) >>`)]);
 
   // The binary marker must be raw high bytes; routing it through TextEncoder would emit the
   // UTF-8 encoding of U+00FF instead and defeat the "this file is binary" signal.

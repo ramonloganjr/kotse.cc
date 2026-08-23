@@ -5,6 +5,7 @@ import {
   PRODUCT_CONFIG,
   type InformationPageId,
 } from "@/lib/config/product";
+import { en } from "@/lib/i18n/en";
 import { ThemeToggle } from "./ThemeToggle";
 import { InstallAppButton } from "./pwa/PwaInstallProvider";
 
@@ -18,7 +19,7 @@ export function InformationHeader({ currentPage }: { readonly currentPage: Infor
       >
         <span className="brand-logo" aria-hidden="true" />
         <span className="brand-copy">
-          <strong>Car Loan Calculator</strong>
+          <strong>{en.productDescriptor}</strong>
           <small>Transparent financing estimates</small>
         </span>
       </Link>

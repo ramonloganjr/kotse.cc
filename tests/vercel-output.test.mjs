@@ -43,6 +43,6 @@ test("the generated Vercel function serves every public application route", asyn
     const response = await handler.fetch(new Request(`https://kotse-cc.vercel.app${pathname}`));
     assert.equal(response.status, 200, `${pathname} should be handled by the Vercel function.`);
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
-    assert.match(await response.text(), /Kotse Car Loan Calculator/i);
+    assert.match(await response.text(), /Car Loan Finance Estimator/i);
   }
 });

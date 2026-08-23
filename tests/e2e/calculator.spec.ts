@@ -333,6 +333,38 @@ test("adapts between car buyer and dealership workflows and compares consultatio
   await expect(page.getByRole("heading", { name: "48 month customer option" })).toBeVisible();
 });
 
+test("navigates between pages through in-app links without a full reload", async ({ page }) => {
+  // A broken client-side navigation is invisible in dev and total in production: the link is
+  // present and correct, the click is swallowed, and nothing happens. Assert the outcome.
+  await page.evaluate(() => { (window as Window & { __navMarker?: true }).__navMarker = true; });
+
+  await page.getByRole("contentinfo").getByRole("link", { name: "Terms of Use" }).click();
+  await expect(page).toHaveURL(/\/terms$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Terms of Use" })).toBeVisible();
+
+  for (const [link, heading, path] of [
+    ["Privacy Policy", "Privacy Policy", "/privacy"],
+    ["Disclaimer", "Financial Disclaimer", "/disclaimer"],
+    ["About", "Understand the full cost before you commit.", "/about"],
+  ] as const) {
+    await page.getByRole("navigation", { name: "Application information" }).getByRole("link", { name: link }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  }
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/disclaimer$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/about$/);
+
+  // The marker survives only if every hop stayed a client-side transition.
+  expect(await page.evaluate(() => (window as Window & { __navMarker?: true }).__navMarker)).toBe(true);
+
+  await page.getByRole("link", { name: /home/i }).first().click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator(".app-frame")).toHaveAttribute("data-hydrated", "true");
+});
+
 test("provides accessible, versioned legal policies from the application footer", async ({ page }) => {
   await page.getByRole("contentinfo").getByRole("link", { name: "Privacy Policy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
@@ -348,7 +380,7 @@ test("provides accessible, versioned legal policies from the application footer"
 
   await page.getByRole("navigation", { name: "Application information" }).getByRole("link", { name: "Terms of Use" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Terms of Use" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Kotse Car Loan Calculator home" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Car Loan Finance Estimator home" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
@@ -447,7 +479,7 @@ test("exports official Kotse reports in every supported format", async ({ page }
   const pdf = await downloadAndRead("PDF report", "pdf");
   expect(pdf.subarray(0, 8).toString()).toBe("%PDF-1.4");
   expect(pdf.length).toBeGreaterThan(100_000);
-  expect(pdf.toString("latin1")).toContain("Kotse Car Loan Calculator");
+  expect(pdf.toString("latin1")).toContain("Car Loan Finance Estimator");
   // The report carries a real text layer, so it is selectable, searchable, and readable by
   // assistive technology rather than being a picture of a document.
   expect(pdf.toString("latin1")).toContain("/BaseFont /Helvetica");
@@ -480,7 +512,7 @@ test("exports official Kotse reports in every supported format", async ({ page }
   await expect(popup.locator(".estimate-context")).toContainText("Example Automotive");
   await expect(popup.locator(".audit-card")).toHaveCount(6);
   await expect(popup.locator("tbody tr")).toHaveCount(5);
-  await expect(popup.locator(".report-footer")).toContainText("Kotse Car Loan Calculator");
+  await expect(popup.locator(".report-footer")).toContainText("Car Loan Finance Estimator");
   expect(await popup.locator("body").evaluate((element) => getComputedStyle(element).fontFamily))
     .toContain("Roboto");
   expect(await popup.locator(".payment-hero").evaluate((element) => getComputedStyle(element).backgroundColor))
